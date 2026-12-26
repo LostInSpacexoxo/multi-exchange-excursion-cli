@@ -15,7 +15,7 @@ const sdk = clients();
 const hyperliquid = sdk.hyperliquid();
 const next = new Map<Exchange, number>();
 async function pace(venue: Exchange) {
-  const now = Date.now(),
+  const now = performance.now(),
     start = Math.max(next.get(venue) ?? 0, now);
   next.set(venue, start + (venue === "kraken" ? 1100 : 300));
   if (start > now) await wait(start - now);
@@ -53,14 +53,12 @@ async function page(
       ).data.map(([t, , c, h, l]) => bar(+t * 1000, h, l, c));
     case "coinbase":
       return (
-        await sdk
-          .coinbase()
-          .getPublicProductCandles({
-            product_id: symbol,
-            granularity: "ONE_MINUTE",
-            start: String(from),
-            end: String(to),
-          })
+        await sdk.coinbase().getPublicProductCandles({
+          product_id: symbol,
+          granularity: "ONE_MINUTE",
+          start: String(from),
+          end: String(to),
+        })
       ).candles.map((b) => bar(+b.start * 1000, b.high, b.low, b.close));
     case "hyperliquid":
       return (
@@ -78,25 +76,21 @@ async function page(
     }
     case "okx":
       return (
-        await sdk
-          .okx()
-          .getHistoricCandles({
-            instId: symbol,
-            bar: "1m",
-            after: String(endTime + 1),
-            limit: "100",
-          })
+        await sdk.okx().getHistoricCandles({
+          instId: symbol,
+          bar: "1m",
+          after: String(endTime + 1),
+          limit: "100",
+        })
       ).map(standard);
     case "bitget":
       return (
-        await sdk
-          .bitget()
-          .getSpotHistoricCandles({
-            symbol,
-            granularity: "1min",
-            endTime: String(endTime + 1),
-            limit: "100",
-          })
+        await sdk.bitget().getSpotHistoricCandles({
+          symbol,
+          granularity: "1min",
+          endTime: String(endTime + 1),
+          limit: "100",
+        })
       ).data.map(standard);
   }
 }

@@ -73,3 +73,13 @@ test("gaps are explicit, omitted from distributions, CSV safe", () => {
   assert.ok(summarize(Array(10).fill(analyze()))[0].references);
   assert.match(exportCsv([r]), /missing/);
 });
+test("malformed CSV rows do not disappear", () => {
+  const header = Object.keys(trade).join(",");
+  const valid = Object.values(trade).join(",");
+  const result = parseTrades(`${header}\nshort,row\n${valid}\n${valid},extra\n`, "csv");
+  assert.deepEqual(
+    result.errors.map((e) => e.row),
+    [2, 4],
+  );
+  assert.equal(result.trades.length, 1);
+});

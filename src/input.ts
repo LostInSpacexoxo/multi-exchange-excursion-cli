@@ -98,7 +98,7 @@ export function parseTrades(text: string, format: "csv" | "json") {
               if (new Set(headers).size !== headers.length) throw new Error();
               return headers;
             },
-            on_record: (record: unknown, ctx: { error?: Error }) => (ctx.error ? null : record),
+            on_record: (record: unknown, ctx: { error?: Error }) => (ctx.error ? false : record),
           });
     if (!Array.isArray(rows) || !rows.length) throw new Error();
     rows.forEach((value, i) => {

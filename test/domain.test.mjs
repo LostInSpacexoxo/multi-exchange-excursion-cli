@@ -83,3 +83,17 @@ test("malformed CSV rows do not disappear", () => {
   );
   assert.equal(result.trades.length, 1);
 });
+test("endpoint wins, optional fees, post-exit reversal and missing window isolation", () => {
+  const r = analyze({ exitPrice: 112, fees: undefined }, bars.slice(1));
+  assert.equal(r.mfe.timeMs, 120000);
+  assert.equal(r.captureRatio, 1);
+  assert.equal(r.timing.beforeEntry, null);
+  assert.equal(r.timing.afterExit.directionalMove, -6);
+  assert.equal(r.timing.afterExit.entryPercentile, 0);
+  assert.equal(r.netPnl, 24);
+  const groups = summarize([r, analyze({ fees: 9 }), analyze({ side: "short" })]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].winRate, 0.5);
+  assert.equal(groups[0].mfeBps.p50, 1100);
+  assert.equal(groups[0].losers.mfeBps.p50, 1000);
+});

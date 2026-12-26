@@ -56,17 +56,19 @@ function slice(bars: Candle[], [start, end]: readonly [number, number]) {
   return { data, coverage: { expected, missing: expected - data.length, gaps } };
 }
 type Slice = ReturnType<typeof slice>;
-function diagnostic({ data, coverage }: Slice, price: number, sign: number) {
+function diagnostic({ data, coverage }: Slice, price: number, sign: number, entry = price) {
   if (coverage.missing || !data.length) return null;
   const low = Math.min(...data.map((b) => b.low)),
     high = Math.max(...data.map((b) => b.high));
   const close = data[data.length - 1].close;
+  const percentile = (value: number) =>
+    high === low ? null : Math.min(100, Math.max(0, ((value - low) * 100) / (high - low)));
   return {
     low,
     high,
     close,
-    percentile:
-      high === low ? null : Math.min(100, Math.max(0, ((price - low) * 100) / (high - low))),
+    percentile: percentile(price),
+    entryPercentile: percentile(entry),
     directionalMove: new Decimal(close).minus(price).times(sign).toNumber(),
   };
 }
@@ -113,7 +115,7 @@ export function analyzeTrade(trade: Trade, bars: readonly Candle[], options: Opt
     mfe,
     mae,
     grossPnl: gross.toNumber(),
-    netPnl: gross.minus(trade.fees).toNumber(),
+    netPnl: gross.minus(trade.fees ?? 0).toNumber(),
     captureRatio: mfe?.price ? move.div(mfe.price).toNumber() : null,
     coverage: {
       holding: holding.coverage,
@@ -124,7 +126,7 @@ export function analyzeTrade(trade: Trade, bars: readonly Candle[], options: Opt
     timing: {
       beforeEntry: diagnostic(before, entryPrice, sign),
       afterEntry: diagnostic(following, entryPrice, sign),
-      afterExit: diagnostic(after, exitPrice, sign),
+      afterExit: diagnostic(after, exitPrice, sign, entryPrice),
     },
     disclaimer,
   };
@@ -178,25 +180,31 @@ export function summarize(rows: Analysis[]) {
     };
   });
 }
-export function exportCsv(rows: Analysis[]) {
+export function exportCsv(rows: (Analysis & { last?: number | null; errors?: string[] })[]) {
+  if (!rows.length) return "";
   return stringify(
-    rows.map(({ trade, mfe, mae, captureRatio, netPnl, grossPnl, coverage, timing }) => ({
-      ...trade,
-      mfePrice: mfe?.price,
-      mfeBps: mfe?.bps,
-      mfeQuote: mfe?.quote,
-      mfeTimeMs: mfe?.timeMs,
-      maePrice: mae?.price,
-      maeBps: mae?.bps,
-      maeQuote: mae?.quote,
-      maeTimeMs: mae?.timeMs,
-      captureRatio,
-      grossPnl,
-      netPnl,
-      missing: coverage.holding.missing,
-      coverage: JSON.stringify(coverage),
-      timing: JSON.stringify(timing),
-    })),
+    rows.map(
+      ({ trade, mfe, mae, captureRatio, netPnl, grossPnl, coverage, timing, last, errors }) => ({
+        ...trade,
+        mfePrice: mfe?.price,
+        mfeBps: mfe?.bps,
+        mfeQuote: mfe?.quote,
+        mfeTimeMs: mfe?.timeMs,
+        maePrice: mae?.price,
+        maeBps: mae?.bps,
+        maeQuote: mae?.quote,
+        maeTimeMs: mae?.timeMs,
+        captureRatio,
+        grossPnl,
+        netPnl,
+        missing: coverage.holding.missing,
+        coverage: JSON.stringify(coverage),
+        timing: JSON.stringify(timing),
+        last,
+        errors: errors?.join(" | "),
+        disclaimer,
+      }),
+    ),
     { header: true, escape_formulas: true },
   );
 }

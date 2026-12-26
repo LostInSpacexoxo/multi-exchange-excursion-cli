@@ -22,7 +22,7 @@ export interface Trade {
   exitTime: number;
   exitPrice: number;
   quantity: number;
-  fees: number;
+  fees?: number;
 }
 export function exchange(value: unknown): Exchange {
   const name = exchanges.find((x) => x === value);
@@ -45,7 +45,12 @@ function timestamp(v: unknown, field: string) {
   ) {
     const ms = Date.parse(v);
     const day = v.slice(0, 10);
-    if (Number.isFinite(ms) && Date.parse(day) >= 0 && new Date(day).toISOString().startsWith(day))
+    if (
+      Number.isFinite(ms) &&
+      ms >= 0 &&
+      Date.parse(day) >= 0 &&
+      new Date(day).toISOString().startsWith(day)
+    )
       return ms;
   }
   throw new Error(`invalid ${field}`);

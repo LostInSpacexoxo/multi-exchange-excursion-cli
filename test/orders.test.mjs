@@ -90,44 +90,63 @@ function hyper({ type, action }, approved = 100) {
 }
 function verify(v, requests) {
   const { headers: h, body: b, url } = requests[0];
+  const c = requests[1];
   switch (v) {
     case "gateio":
       assert.ok(h.sign);
+      assert.ok(c.headers.sign);
+      assert.equal(c.headers["x-gate-channel-id"], h["x-gate-channel-id"]);
       assert.equal(h["x-gate-channel-id"], "gateapinode");
       break;
     case "kucoin":
       assert.ok(h["kc-api-sign"]);
+      assert.ok(c.headers["kc-api-sign"]);
+      assert.equal(c.headers["kc-api-partner"], h["kc-api-partner"]);
       assert.equal(h["kc-api-partner"], "NODESDK");
       assert.ok(h["kc-api-partner-sign"]);
       break;
     case "coinbase":
+      assert.match(c.headers.authorization, /^Bearer /);
+      assert.equal(c.body.client_order_id, undefined);
       assert.match(h.authorization, /^Bearer /);
       assert.match(b.client_order_id, /^cbnode/);
       break;
     case "kraken":
+      assert.ok(c.headers["api-sign"]);
+      assert.equal(c.body.broker, b.broker);
       assert.ok(h["api-sign"]);
       assert.equal(b.broker, "AA56 N84G TOOP ELJQ");
       break;
     case "htx":
+      assert.ok(c.url.searchParams.get("Signature"));
+      assert.equal(c.body.channel_code, b.channel_code);
       assert.ok(url.searchParams.get("Signature"));
       assert.equal(b.channel_code, "AA8568bd0c");
       break;
     case "binance": {
       const params = { ...Object.fromEntries(url.searchParams), ...b };
+      assert.ok(c.url.searchParams.get("signature"));
+      assert.equal(c.url.searchParams.get("newClientOrderId"), null);
       assert.ok(params.signature);
       assert.match(params.newClientOrderId, /^x-C5MUFJUJ/);
       break;
     }
     case "bybit":
       assert.ok(h["x-bapi-sign"]);
+      assert.ok(c.headers["x-bapi-sign"]);
+      assert.equal(c.headers["x-referer"], h["x-referer"]);
       assert.equal(h["x-referer"], "bybitapinode");
       break;
     case "okx":
+      assert.ok(c.headers["ok-access-sign"]);
+      assert.equal(c.body.tag, b.tag);
       assert.ok(h["ok-access-sign"]);
       assert.equal(b.tag, "159881cb7207BCDE");
       break;
     case "bitget":
       assert.ok(h["access-sign"]);
+      assert.ok(c.headers["access-sign"]);
+      assert.equal(c.headers["x-channel-api-code"], h["x-channel-api-code"]);
       assert.equal(h["x-channel-api-code"], "hbnni");
       break;
     case "hyperliquid": {
@@ -138,7 +157,9 @@ function verify(v, requests) {
         b: "0x72f1ad41b790228c4bc4c08eb1e007bf6e4448c2",
         f: 100,
       });
-      assert.ok(actions.some((a) => a.action.type === "cancel"));
+      assert.deepEqual(actions.find((a) => a.action.type === "cancel")?.action.cancels, [
+        { a: 0, o: 123 },
+      ]);
       break;
     }
   }
@@ -301,4 +322,17 @@ test("repeat after an uncertain cancellation only queries status", async (t) => 
   assert.equal((await cancelOwned(id, live)).state, "filled");
   assert.equal(state.cancels, 1);
   assert.equal((await execute(order)).used.active, 0);
+});
+test("Hyperliquid rounds a reference across a significant-digit boundary", () => {
+  const plan = roundOrder(
+    {
+      ...order,
+      exchange: "hyperliquid",
+      symbol: "BTC",
+      price: "9999.9",
+      references: { stopBps: 100, targetBps: 100 },
+    },
+    grid,
+  );
+  assert.equal(plan.references.target, "10100");
 });

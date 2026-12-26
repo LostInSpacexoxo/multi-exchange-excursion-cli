@@ -159,7 +159,11 @@ function step(places: unknown) {
 function grid(tick: unknown, lot: unknown, quote: string) {
   amount(tick, "tick");
   amount(lot, "lot");
-  return { tick: String(tick), lot: String(lot), quote: quote.toUpperCase() };
+  return {
+    tick: new Decimal(String(tick)).toFixed(),
+    lot: new Decimal(String(lot)).toFixed(),
+    quote: quote.toUpperCase(),
+  };
 }
 export async function instrument(v: Exchange, symbol: string, price: string): Promise<Instrument> {
   symbolName(symbol);

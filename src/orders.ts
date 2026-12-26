@@ -44,7 +44,14 @@ export function roundOrder(request: OrderRequest, grid: Instrument) {
   const notional = roundedPrice.times(size);
   const direction = side === "buy" ? 1 : -1;
   function level(bps: number) {
-    const p = roundedPrice.times(new D(bps).div(10000).plus(1)).div(tick).round().times(tick);
+    const value = roundedPrice.times(new D(bps).div(10000).plus(1));
+    if (!value.isFinite() || value.lte(0)) return null;
+    // Hyperliquid's significant-figure constraint can change across powers of ten.
+    const increment =
+      request.exchange === "hyperliquid"
+        ? new D(10).pow(-Math.max(0, Math.min(6 - lot.dp(), 4 - value.e)))
+        : tick;
+    const p = value.div(increment).round().times(increment);
     return p.isFinite() && p.gt(0) ? p.toFixed() : null;
   }
   return {

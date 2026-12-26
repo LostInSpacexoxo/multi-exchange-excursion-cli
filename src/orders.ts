@@ -7,7 +7,7 @@ import { Decimal } from "decimal.js";
 import { disclaimer } from "./analysis.js";
 import { type Exchange, exchange, symbolName } from "./input.js";
 import { type Instrument, instrument } from "./market.js";
-import { account, cancel, submit } from "./private.js";
+import { account, cancel, submit, terminalState } from "./private.js";
 
 export const disclosure =
   "Hyperliquid SDK 1.2.0 sets a referral code and may approve a 0.1% builder fee.";
@@ -152,8 +152,16 @@ export async function execute(request: OrderRequest, guards: Guards = {}) {
       for (const [name, passed] of Object.entries(checks))
         if (!passed) throw new Error(`blocked by ${name} cap`);
       db.prepare(
-        "INSERT INTO orders(id,created,micros,venue,symbol,state,plan) VALUES(?,?,?,?,?,'pending',?)",
-      ).run(id, now, micros, plan.exchange, plan.symbol, JSON.stringify(plan));
+        "INSERT INTO orders(id,created,micros,venue,symbol,state,plan,proof) VALUES(?,?,?,?,?,'pending',?,?)",
+      ).run(
+        id,
+        now,
+        micros,
+        plan.exchange,
+        plan.symbol,
+        JSON.stringify(plan),
+        user.proof(id, plan.symbol, ""),
+      );
       return { checks, used, caps };
     });
     const result = { dryRun: false, id, plan, ...safety };
@@ -181,17 +189,27 @@ export async function cancelOwned(id: string, guards: Guards = {}) {
   const db = open();
   try {
     const order = db
-      .prepare("SELECT * FROM orders WHERE id=? AND state IN ('open','partial')")
+      .prepare("SELECT * FROM orders WHERE id=? AND state IN ('open','partial','cancel-unknown')")
       .get(id);
     if (!order) throw new Error("no cancellable owned order");
     const v = exchange(order.venue),
       symbol = symbolName(order.symbol),
       orderId = String(order.remote);
-    const result = { id, exchange: v, symbol, orderId, dryRun: !live };
+    const action = order.state === "cancel-unknown" ? "status" : "cancel";
+    const result = { id, exchange: v, symbol, orderId, action, dryRun: !live };
     if (!live) return { ...result, state: "preview" };
     const user = account(v);
     if (user.proof(id, symbol, orderId) !== order.proof)
       throw new Error("order ownership mismatch");
+    if (action === "status") {
+      const state = await terminalState(user, v, symbol, orderId).catch(() => "cancel-unknown");
+      db.prepare("UPDATE orders SET state=? WHERE id=? AND state='cancel-unknown' AND proof=?").run(
+        state,
+        id,
+        order.proof,
+      );
+      return { ...result, state };
+    }
     const claim = db
       .prepare(
         "UPDATE orders SET state='cancelling' WHERE id=? AND state IN ('open','partial') AND proof=?",

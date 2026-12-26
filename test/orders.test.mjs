@@ -210,8 +210,11 @@ async function harness(t) {
       };
     if (method === "DELETE") {
       state.cancels++;
+      if (state.ambiguous) return undefined;
       return { orderId: Number(url.searchParams.get("orderId")), status: "CANCELED" };
     }
+    if (method === "GET")
+      return { orderId: Number(url.searchParams.get("orderId")), status: state.status };
     state.sent++;
     if (state.status !== "unknown") return { orderId: state.sent, status: state.status };
   });
@@ -285,4 +288,17 @@ test("Hyperliquid SDK schedules the disclosed fee approval when needed", async (
   const approval = actions.find((a) => a.type === "approveBuilderFee");
   assert.equal(approval?.maxFeeRate, "0.1%");
   assert.equal(approval?.builder, "0x72f1ad41b790228c4bc4c08eb1e007bf6e4448c2");
+});
+test("repeat after an uncertain cancellation only queries status", async (t) => {
+  const state = await harness(t);
+  credentials("binance");
+  const { id } = await execute(order, live);
+  state.ambiguous = true;
+  assert.equal((await cancelOwned(id, live)).state, "cancel-unknown");
+  assert.equal((await cancelOwned(id)).action, "status");
+  assert.equal((await execute(order)).used.active, 1);
+  state.status = "FILLED";
+  assert.equal((await cancelOwned(id, live)).state, "filled");
+  assert.equal(state.cancels, 1);
+  assert.equal((await execute(order)).used.active, 0);
 });

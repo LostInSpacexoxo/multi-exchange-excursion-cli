@@ -7,6 +7,7 @@ Analyze historical long and short trades across ten venues through a strict type
 - Use venue-native symbols, UTC timestamps, one-minute candles and bounded sequential pagination. Report missing data explicitly. Use closed interior bars plus actual fills by default and offer inclusive boundaries.
 - Show retrospective ranges, normalized excursion distributions and sample-gated references. A plan describes one limit order. Stop and target levels are informational, so there is no second leg to leave unprotected.
 - Use SDK instrument metadata and decimal rounding. Restrict execution to supported dollar quotes. Reserve full notional in a local transactional journal before submission. Keep uncertain orders reserved, bind cancellation to credentials and never retry private requests automatically.
+- After an uncertain cancellation, another confirmed cancel-owned invocation checks status only. Keep the reservation until a terminal state is confirmed.
 - Use the installed SDK clients unchanged and inspect their wire behavior on loopback.
 
 ## Acceptance criteria

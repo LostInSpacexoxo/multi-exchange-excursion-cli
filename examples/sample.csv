@@ -1,0 +1,3 @@
+id,exchange,symbol,side,entryTime,entryPrice,exitTime,exitPrice,quantity,fees
+sample-1,binance,BTCUSDT,long,2025-01-02T10:00:00Z,95500,2025-01-02T10:05:00Z,95600,0.001,0.04
+sample-2,coinbase,BTC-USD,short,2025-01-02T10:00:15Z,95500,2025-01-02T10:06:10Z,95600,0.001,0.05
